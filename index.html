@@ -2577,6 +2577,34 @@
 
     const isDemoMode = () => !CONFIG.APPS_SCRIPT_URL || CONFIG.APPS_SCRIPT_URL.startsWith('YOUR_');
     const LOCAL_STORE_KEY = 'fssm_pwmu_workshop_registrations_v1';
+    const DRAFT_KEY = 'fssm_pwmu_workshop_draft_v1';
+
+    function saveDraft() {
+      try {
+        const draft = {
+          step: state.step,
+          mobile: state.mobile,
+          fullName: state.fullName,
+          role: state.role,
+          roleMode: state.roleMode,
+          designation: state.designation,
+          districtOrOffice: state.districtOrOffice,
+          otherLocationDetails: state.otherLocationDetails,
+          attendance: state.attendance,
+          isAttending: state.isAttending,
+          arrivalDate: state.arrivalDate,
+          arrivalTime: state.arrivalTime,
+          departureDate: state.departureDate,
+          departureTime: state.departureTime,
+          overnightStay: state.overnightStay
+        };
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+      } catch (e) {}
+    }
+
+    function clearDraft() {
+      try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+    }
 
     // DOM Helpers
     const $ = (id) => document.getElementById(id);
@@ -3555,6 +3583,7 @@
           attendance: payload.attendance
         };
         localStorage.setItem(LOCAL_STORE_KEY, JSON.stringify(localMap));
+        clearDraft();
 
         showSuccessState(regId);
       } catch (err) {
@@ -3609,6 +3638,71 @@
       $('demoBanner').classList.add('visible');
     }
     $('dismissDemoBtn').addEventListener('click', () => $('demoBanner').classList.remove('visible'));
+
+    // Auto-save draft on any form interaction
+    ['input', 'change', 'click'].forEach((evt) => {
+      $('workshopForm').addEventListener(evt, () => setTimeout(saveDraft, 0), true);
+    });
+    $('confirmClockBtn').addEventListener('click', () => setTimeout(saveDraft, 0));
+
+    // Restore draft on load
+    (function restoreDraft() {
+      try {
+        const raw = localStorage.getItem(DRAFT_KEY);
+        if (!raw) return;
+        const d = JSON.parse(raw);
+        if (!d || typeof d !== 'object') return;
+
+        if (d.mobile) {
+          $('mobileInput').value = d.mobile;
+          state.mobile = d.mobile;
+          if (/^[6-9]\d{9}$/.test(d.mobile)) checkMobileDuplicate(d.mobile);
+        }
+        if (d.fullName) {
+          $('fullNameInput').value = d.fullName;
+          state.fullName = d.fullName;
+          if (d.fullName.trim().length >= 2) {
+            setFieldValid('fgName');
+            $('nameStatusIcon').innerHTML = checkIconSvg();
+          }
+        }
+        if (d.role) {
+          const roleBtn = document.querySelector(`[data-role="${CSS.escape(d.role)}"]`);
+          if (roleBtn) roleBtn.click();
+        }
+        if (d.designation) {
+          state.designation = d.designation;
+          $('customDesignationInput').value = d.designation;
+        }
+        if (d.districtOrOffice) {
+          state.districtOrOffice = d.districtOrOffice;
+          if (d.roleMode === 'district' || d.roleMode === 'other') {
+            const valEl = $('districtDisplayVal');
+            valEl.classList.remove('placeholder');
+            valEl.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span>${escapeHtml(d.districtOrOffice)}</span>`;
+            $('openDistrictPickerBtn').classList.add('filled');
+          }
+        }
+        if (d.otherLocationDetails) {
+          state.otherLocationDetails = d.otherLocationDetails;
+          $('otherStateInput').value = d.otherLocationDetails;
+        }
+        if (d.attendance) {
+          const attBtn = document.querySelector(`[data-attendance="${CSS.escape(d.attendance)}"]`);
+          if (attBtn) attBtn.click();
+        }
+        if (d.arrivalDate) setArrivalDate(d.arrivalDate);
+        if (d.arrivalTime) setArrivalTime(d.arrivalTime);
+        if (d.departureDate) setDepartureDate(d.departureDate);
+        if (d.departureTime) setDepartureTime(d.departureTime);
+        if (d.overnightStay) selectStayChip(d.overnightStay);
+        if (d.step && d.step > 1) goToStep(d.step, 'forward');
+
+        if (d.mobile || d.fullName || d.role) {
+          showToast('Draft Restored', 'Your previously filled details have been restored.', 'info', 3500);
+        }
+      } catch (e) {}
+    })();
   </script>
 </body>
 
