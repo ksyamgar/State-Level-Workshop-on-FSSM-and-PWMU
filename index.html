@@ -2060,7 +2060,8 @@
                 <span class="choice-check" aria-hidden="true"></span>
               </button>
 
-              <button type="button" class="choice-card" data-role="Other District Representative" data-mode="district-other">
+              <button type="button" class="choice-card" data-role="Other District Representative"
+                data-mode="district-other">
                 <span class="choice-icon" aria-hidden="true">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                     <circle cx="12" cy="12" r="3" />
@@ -2510,7 +2511,7 @@
      * =========================================================================
      */
     const CONFIG = {
-      APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbyml2LE92nOyZ4Vn_s9t2Pf0FEcUOYhnpcg6O4B66hVBPxIM5akMd0swBBIGNe6QByT/exec',
+      APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbxCWjpgaG-ANL4N-agH6Zvy2tzQm09MYQWf_2qQqcWMOvhm1UvMUwEsY3GbfRKu4UwZ/exec',
       WORKSHOP_TITLE: 'State-Level Workshop on FSSM & PWMU',
       WORKSHOP_VENUE: 'Courtyard by Marriott Raipur, Chhattisgarh'
     };
@@ -2599,11 +2600,11 @@
           overnightStay: state.overnightStay
         };
         localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
-      } catch (e) {}
+      } catch (e) { }
     }
 
     function clearDraft() {
-      try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+      try { localStorage.removeItem(DRAFT_KEY); } catch (e) { }
     }
 
     // DOM Helpers
@@ -3754,7 +3755,7 @@
         if (d.mobile || d.fullName || d.role) {
           showToast('Draft Restored', 'Your previously filled details have been restored.', 'info', 3500);
         }
-      } catch (e) {}
+      } catch (e) { }
     })();
   </script>
 </body>
