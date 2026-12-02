@@ -121,6 +121,30 @@ function isValidIndianMobile_(mobile10) {
 }
 
 /**
+ * Count how many participants are already registered from a given district
+ * (excluding "Unable to attend" and non-district offices).
+ */
+function countByDistrict_(sheet, districtName) {
+  const target = String(districtName || '').trim().toLowerCase();
+  if (!target || target.indexOf('state office') !== -1 || target.indexOf('other state') !== -1 || target.indexOf('aiilsg') !== -1 || target.indexOf('unicef') !== -1) {
+    return 0;
+  }
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return 0;
+
+  const values = sheet.getRange(2, 7, lastRow - 1, 3).getValues(); // Col G (District), H (Other), I (Attendance)
+  let count = 0;
+  for (let i = 0; i < values.length; i++) {
+    const rowDist = String(values[i][0] || '').trim().toLowerCase();
+    const rowAtt = String(values[i][2] || '').trim().toLowerCase();
+    if (rowDist === target && rowAtt.indexOf('unable') === -1) {
+      count++;
+    }
+  }
+  return count;
+}
+
+/**
  * Find an existing registration by 10-digit mobile number.
  */
 function findByMobile_(sheet, mobile10) {
@@ -187,6 +211,20 @@ function doGet(e) {
         ok: true,
         exists: Boolean(existing),
         record: existing
+      }, callback);
+    }
+
+    if (action === 'checkDistrict') {
+      const district = String(params.district || '').trim();
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const sheet = getOrCreateResponsesSheet_(ss);
+      const count = countByDistrict_(sheet, district);
+      return jsonResponse_({
+        ok: true,
+        district: district,
+        count: count,
+        limit: 2,
+        full: count >= 2
       }, callback);
     }
 
@@ -260,6 +298,18 @@ function doPost(e) {
         message: 'This mobile number is already registered.',
         record: existing
       });
+    }
+
+    // Server-side max 2 participants per district check (when attending)
+    if (attendance.toLowerCase().indexOf('unable') === -1) {
+      const distCount = countByDistrict_(sheet, districtOrOffice);
+      if (distCount >= 2) {
+        return jsonResponse_({
+          ok: false,
+          districtFull: true,
+          message: 'Maximum 2 participants from ' + districtOrOffice + ' are already registered.'
+        });
+      }
     }
 
     const nextSeq = Math.max(1, sheet.getLastRow());

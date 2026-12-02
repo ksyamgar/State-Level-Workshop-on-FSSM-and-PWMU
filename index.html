@@ -2060,8 +2060,7 @@
                 <span class="choice-check" aria-hidden="true"></span>
               </button>
 
-              <button type="button" class="choice-card" data-role="Other Official" data-mode="other"
-                style="display:none;">
+              <button type="button" class="choice-card" data-role="Other District Representative" data-mode="district-other">
                 <span class="choice-icon" aria-hidden="true">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                     <circle cx="12" cy="12" r="3" />
@@ -2070,8 +2069,8 @@
                   </svg>
                 </span>
                 <span class="choice-text">
-                  <span class="choice-title">Other Official</span>
-                  <span class="choice-sub">PMGSY / SBM-U / Resource</span>
+                  <span class="choice-title">Other (District Nominee)</span>
+                  <span class="choice-sub">If Coordinator / Consultant unavailable</span>
                 </span>
                 <span class="choice-check" aria-hidden="true"></span>
               </button>
@@ -2563,6 +2562,7 @@
       roleMode: '', // district | state | aiilsg | unicef | other
       designation: '',
       districtOrOffice: '',
+      districtFull: false,
       otherLocationDetails: '',
       attendance: '',
       isAttending: null,
@@ -2854,15 +2854,23 @@
       fgAutoOffice.style.display = 'none';
       quickDesigChips.innerHTML = '';
 
-      if (state.roleMode === 'district') {
-        state.designation = state.role;
+      if (state.roleMode === 'district' || state.roleMode === 'district-other') {
         state.otherLocationDetails = '';
         fgDistrict.style.display = 'block';
         $('stayBothNightsBtn').style.display = 'none';
         if (state.overnightStay === 'Yes — 6 & 7 Dec Nights') {
           selectStayChip('Yes — 7 Dec Night');
         }
-        // Preserve district if already valid CG district
+        if (state.roleMode === 'district-other') {
+          state.designation = '';
+          $('customDesignationInput').value = '';
+          desigBox.classList.add('visible');
+          $('customDesigLabel').textContent = 'Specify Your Official Designation';
+          $('customDesigTag').textContent = 'Required';
+          renderQuickDesigChips(['District Nominee', 'Block Coordinator', 'District Officer', 'Swachhata Prerak']);
+        } else {
+          state.designation = state.role;
+        }
       } else {
         $('stayBothNightsBtn').style.display = '';
       }
@@ -2986,7 +2994,7 @@
       const container = $('districtListContainer');
       container.innerHTML = '';
 
-      const specials = state.roleMode === 'district' ? [] : [
+      const specials = (state.roleMode === 'district' || state.roleMode === 'district-other') ? [] : [
         { label: 'Other State / External (Non-Chhattisgarh)', value: 'Other State / External', special: true },
         { label: 'State Office (RSBM-G Raipur)', value: 'State Office (RSBM-G Raipur)', special: true }
       ];
@@ -3042,8 +3050,38 @@
         if (value === 'Raipur' && !state.overnightStay) {
           selectStayChip('No — Local / Self Arranged');
         }
+        checkDistrictLimit(value);
       };
       return btn;
+    }
+
+    async function checkDistrictLimit(district) {
+      state.districtFull = false;
+      if (!district || district === 'Other State / External' || district.includes('State Office')) return;
+
+      // Local cache check
+      const localMap = JSON.parse(localStorage.getItem(LOCAL_STORE_KEY) || '{}');
+      let localCount = Object.values(localMap).filter(
+        (r) => r && r.districtOrOffice === district && !(r.attendance || '').toLowerCase().includes('unable')
+      ).length;
+
+      if (!isDemoMode()) {
+        try {
+          const url = `${CONFIG.APPS_SCRIPT_URL}?action=checkDistrict&district=${encodeURIComponent(district)}`;
+          const res = await fetch(url, { method: 'GET' });
+          const data = await res.json();
+          if (data && data.ok && data.full) {
+            state.districtFull = true;
+            setFieldError('fgDistrict', 'districtError', `Maximum 2 participants from ${district} are already registered.`);
+            showToast('District Limit Reached', `2 members from ${district} have already registered.`, 'warning', 5500);
+            return;
+          }
+        } catch (err) { /* server will enforce on submit */ }
+      } else if (localCount >= 2) {
+        state.districtFull = true;
+        setFieldError('fgDistrict', 'districtError', `Maximum 2 participants from ${district} are already registered.`);
+        showToast('District Limit Reached', `2 members from ${district} have already registered.`, 'warning', 5500);
+      }
     }
 
     $('openDistrictPickerBtn').addEventListener('click', () => {
@@ -3373,7 +3411,7 @@
         return false;
       }
 
-      if ((state.roleMode === 'other' || state.roleMode === 'state' || state.roleMode === 'aiilsg') && !$('customDesignationInput').value.trim()) {
+      if ((state.roleMode === 'other' || state.roleMode === 'district-other' || state.roleMode === 'state' || state.roleMode === 'aiilsg') && !$('customDesignationInput').value.trim()) {
         setFieldError('fgCustomDesignation', 'customDesigError', 'Please enter or tap your official designation.');
         scrollToField($('fgCustomDesignation'));
         showToast('Missing Designation', 'Please specify your designation.', 'error');
@@ -3383,10 +3421,17 @@
         state.designation = $('customDesignationInput').value.trim();
       }
 
-      if ((state.roleMode === 'district' || state.roleMode === 'other') && !state.districtOrOffice) {
-        setFieldError('fgDistrict', 'districtError', 'Please select your district, State Office, or Other State.');
+      if ((state.roleMode === 'district' || state.roleMode === 'district-other' || state.roleMode === 'other') && !state.districtOrOffice) {
+        setFieldError('fgDistrict', 'districtError', 'Please select your district.');
         scrollToField($('fgDistrict'));
-        showToast('Select District / Office', 'Tap the picker to choose your district or Other State.', 'error');
+        showToast('Select District', 'Tap the picker to choose your district.', 'error');
+        return false;
+      }
+
+      if (state.districtFull) {
+        setFieldError('fgDistrict', 'districtError', `Maximum 2 participants from ${state.districtOrOffice} are already registered.`);
+        scrollToField($('fgDistrict'));
+        showToast('District Limit Reached', `Maximum 2 members from ${state.districtOrOffice} allowed.`, 'error', 5000);
         return false;
       }
 
@@ -3560,6 +3605,14 @@
             if (data && data.duplicate && data.record) {
               goToStep(1, 'back');
               applyDuplicateFound(data.record);
+              return;
+            }
+            if (data && data.districtFull) {
+              goToStep(1, 'back');
+              state.districtFull = true;
+              setFieldError('fgDistrict', 'districtError', data.message || 'Maximum 2 participants from this district are already registered.');
+              scrollToField($('fgDistrict'));
+              showToast('District Limit Reached', data.message || 'Maximum 2 participants per district.', 'error', 6000);
               return;
             }
             throw new Error((data && data.error) || 'Failed to save response.');
